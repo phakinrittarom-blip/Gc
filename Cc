@@ -1,0 +1,66 @@
+-- ==================== แท็บฟังก์ชันเสริม (เอาไปใส่ต่อจากโค้ดเดิมได้เลย) ====================
+
+FunTab:CreateSection("มหาเวทย์ผนึกมาร")
+
+FunTab:CreateButton({
+   Name = "🟣 ปล่อยมุราซากิ (Hollow Purple)",
+   Callback = function()
+       local Char = LocalPlayer.Character
+       local Root = Char and Char:FindFirstChild("HumanoidRootPart")
+       if not Root then 
+           Rayfield:Notify({Title = "Error", Content = "ไม่พบตัวละคร", Duration = 2})
+           return 
+       end
+
+       -- แจ้งเตือนเท่ๆ
+       Rayfield:Notify({Title = "Kyoshiki: Murasaki", Content = "รูปแบบที่ว่างเปล่า... มุราซากิ!!", Duration = 3})
+
+       -- สร้างลูกบอลสีม่วง
+       local Ball = Instance.new("Part")
+       Ball.Shape = Enum.PartType.Ball
+       Ball.Size = Vector3.new(15, 15, 15) -- ขนาดความใหญ่
+       Ball.Color = Color3.fromRGB(148, 0, 211) -- สีม่วง
+       Ball.Material = Enum.Material.Neon -- เรืองแสง
+       Ball.Anchored = false
+       Ball.CanCollide = false
+       Ball.Massless = true
+       Ball.CFrame = Root.CFrame * CFrame.new(0, 0, -15) -- เกิดหน้าตัวละคร
+       Ball.Parent = workspace
+
+       -- เพิ่มแสงสีม่วง
+       local Light = Instance.new("PointLight")
+       Light.Color = Color3.fromRGB(148, 0, 211)
+       Light.Range = 40
+       Light.Brightness = 10
+       Light.Parent = Ball
+
+       -- ทำให้พุ่งไปข้างหน้าตามหน้าจอ
+       local BV = Instance.new("BodyVelocity")
+       BV.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+       BV.Velocity = Camera.CFrame.LookVector * 150 -- ความเร็วในการพุ่ง
+       BV.Parent = Ball
+
+       -- ระบบเมื่อมุราซากิไปชนคนอื่น ให้ปลิวกระเด็น
+       Ball.Touched:Connect(function(Hit)
+           local TargetChar = Hit.Parent
+           -- เช็คว่าเป็นผู้เล่นอื่น ไม่ใช่ตัวเราเอง
+           if TargetChar and TargetChar:FindFirstChild("Humanoid") and TargetChar.Name ~= LocalPlayer.Name then
+               local TargetRoot = TargetChar:FindFirstChild("HumanoidRootPart")
+               if TargetRoot and not TargetRoot:FindFirstChild("MurasakiFling") then
+                   -- ใส่พลังหมุนมหาศาลให้เป้าหมายปลิว
+                   local FlingForce = Instance.new("BodyAngularVelocity")
+                   FlingForce.Name = "MurasakiFling"
+                   FlingForce.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+                   FlingForce.AngularVelocity = Vector3.new(0, 999999, 0)
+                   FlingForce.Parent = TargetRoot
+                   
+                   -- ลบแรงหมุนออกหลังจาก 1.5 วินาที
+                   game:GetService("Debris"):AddItem(FlingForce, 1.5)
+               end
+           end
+       end)
+
+       -- ลบลูกมุราซากิทิ้งหลังจาก 4 วินาที (กันแมพแลค)
+       game:GetService("Debris"):AddItem(Ball, 4)
+   end,
+})
