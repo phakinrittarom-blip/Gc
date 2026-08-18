@@ -1,0 +1,402 @@
+-- โหลด Rayfield UI Library
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+
+local Window = Rayfield:CreateWindow({
+   Name = "Ultimate Utility Hub v2",
+   LoadingTitle = "กำลังโหลดระบบ...",
+   LoadingSubtitle = "by Assistant",
+   ConfigurationSaving = { Enabled = false },
+   KeySystem = false
+})
+
+-- Services & Variables
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Lighting = game:GetService("Lighting")
+local Camera = workspace.CurrentCamera
+local LocalPlayer = Players.LocalPlayer
+
+-- Variables Control
+local WalkSpeedVal = 16
+local JumpPowerVal = 50
+local Flying = false
+local FlySpeed = 50
+local ESPEnabled = false
+local AimbotEnabled = false
+local AimFOV = 150
+local ShowFOV = false
+local AimPart = "Head"
+
+-- ==================== TAB 1: PLAYER & MOVEMENT ====================
+local MoveTab = Window:CreateTab("การเคลื่อนที่", 4483362458)
+
+-- 1. เดินเร็ว
+MoveTab:CreateSlider({
+   Name = "1. ความเร็วการเดิน (WalkSpeed)",
+   Range = {16, 300},
+   Increment = 1,
+   CurrentValue = 16,
+   Flag = "WS",
+   Callback = function(Value)
+       WalkSpeedVal = Value
+   end,
+})
+
+-- 2. โดดสูง
+MoveTab:CreateSlider({
+   Name = "2. ระยะกระโดด (JumpPower)",
+   Range = {50, 400},
+   Increment = 5,
+   CurrentValue = 50,
+   Flag = "JP",
+   Callback = function(Value)
+       JumpPowerVal = Value
+   end,
+})
+
+-- Loop อัปเดต ค่า WalkSpeed / JumpPower
+RunService.RenderStepped:Connect(function()
+    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+        LocalPlayer.Character.Humanoid.WalkSpeed = WalkSpeedVal
+        LocalPlayer.Character.Humanoid.JumpPower = JumpPowerVal
+    end
+end)
+
+-- GUI สำหรับควบคุมการบิน (Mobile / Screen GUI)
+local FlyGui = Instance.new("ScreenGui")
+local FlyFrame = Instance.new("Frame")
+local ToggleFlyBtn = Instance.new("TextButton")
+local SpeedUpBtn = Instance.new("TextButton")
+local SpeedDownBtn = Instance.new("TextButton")
+
+FlyGui.Name = "FlyControlGui"
+FlyGui.ResetOnSpawn = false
+FlyGui.Enabled = false
+
+FlyFrame.Parent = FlyGui
+FlyFrame.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+FlyFrame.Position = UDim2.new(0.05, 0, 0.4, 0)
+FlyFrame.Size = UDim2.new(0, 120, 0, 140)
+FlyFrame.Active = true
+FlyFrame.Draggable = true
+
+ToggleFlyBtn.Parent = FlyFrame
+ToggleFlyBtn.Size = UDim2.new(1, -10, 0, 35)
+ToggleFlyBtn.Position = UDim2.new(0, 5, 0, 5)
+ToggleFlyBtn.Text = "Fly: OFF"
+ToggleFlyBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+ToggleFlyBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+
+SpeedUpBtn.Parent = FlyFrame
+SpeedUpBtn.Size = UDim2.new(1, -10, 0, 35)
+SpeedUpBtn.Position = UDim2.new(0, 5, 0, 45)
+SpeedUpBtn.Text = "Speed +"
+SpeedUpBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+SpeedUpBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+
+SpeedDownBtn.Parent = FlyFrame
+SpeedDownBtn.Size = UDim2.new(1, -10, 0, 35)
+SpeedDownBtn.Position = UDim2.new(0, 5, 0, 85)
+SpeedDownBtn.Text = "Speed -"
+SpeedDownBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+SpeedDownBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+
+-- บิน Logic + GUI Integration
+local function ToggleFlyState(State)
+    Flying = State
+    local Char = LocalPlayer.Character
+    if not Char or not Char:FindFirstChild("HumanoidRootPart") then return end
+
+    if Flying then
+        ToggleFlyBtn.Text = "Fly: ON"
+        ToggleFlyBtn.BackgroundColor3 = Color3.fromRGB(50, 200, 50)
+        
+        local BV = Instance.new("BodyVelocity")
+        BV.Name = "FlyVelocity"
+        BV.MaxForce = Vector3.new(1e9, 1e9, 1e9)
+        BV.Parent = Char.HumanoidRootPart
+        
+        task.spawn(function()
+            while Flying and Char and Char:FindFirstChild("HumanoidRootPart") do
+                local MoveDir = Vector3.zero
+                if UserInputService:IsKeyDown(Enum.KeyCode.W) then MoveDir = MoveDir + Camera.CFrame.LookVector end
+                if UserInputService:IsKeyDown(Enum.KeyCode.S) then MoveDir = MoveDir - Camera.CFrame.LookVector end
+                if UserInputService:IsKeyDown(Enum.KeyCode.A) then MoveDir = MoveDir - Camera.CFrame.RightVector end
+                if UserInputService:IsKeyDown(Enum.KeyCode.D) then MoveDir = MoveDir + Camera.CFrame.RightVector end
+                if UserInputService:IsKeyDown(Enum.KeyCode.Space) then MoveDir = MoveDir + Vector3.new(0,1,0) end
+                if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then MoveDir = MoveDir - Vector3.new(0,1,0) end
+                
+                BV.Velocity = MoveDir * FlySpeed
+                RunService.RenderStepped:Wait()
+            end
+            BV:Destroy()
+        end)
+    else
+        ToggleFlyBtn.Text = "Fly: OFF"
+        ToggleFlyBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+        if Char.HumanoidRootPart:FindFirstChild("FlyVelocity") then
+            Char.HumanoidRootPart.FlyVelocity:Destroy()
+        end
+    end
+end
+
+ToggleFlyBtn.MouseButton1Click:Connect(function()
+    ToggleFlyState(not Flying)
+end)
+
+SpeedUpBtn.MouseButton1Click:Connect(function()
+    FlySpeed = math.min(FlySpeed + 10, 300)
+    Rayfield:Notify({Title = "Fly", Content = "Speed: " .. tostring(FlySpeed), Duration = 1})
+end)
+
+SpeedDownBtn.MouseButton1Click:Connect(function()
+    FlySpeed = math.max(FlySpeed - 10, 10)
+    Rayfield:Notify({Title = "Fly", Content = "Speed: " .. tostring(FlySpeed), Duration = 1})
+end)
+
+-- 5. Fly (บิน) Toggle ใน Rayfield
+MoveTab:CreateToggle({
+   Name = "5. ระบบบิน (เปิด/ปิด GUI คอนโทรล)",
+   CurrentValue = false,
+   Callback = function(Value)
+       if LocalPlayer:FindFirstChild("PlayerGui") then
+           FlyGui.Parent = LocalPlayer.PlayerGui
+           FlyGui.Enabled = Value
+       end
+       if not Value then
+           ToggleFlyState(false)
+       end
+   end,
+})
+
+MoveTab:CreateSlider({
+   Name = "ความเร็วในการบิน (Fly Speed)",
+   Range = {20, 300},
+   Increment = 5,
+   CurrentValue = 50,
+   Callback = function(Value)
+       FlySpeed = Value
+   end,
+})
+
+-- 3. วาปไปปลิวชนคนกระเด็น (Fling Target)
+local TargetPlayerName = ""
+MoveTab:CreateInput({
+   Name = "3. วาปไปชนกระเด็น (ใส่ชื่อเป้าหมาย)",
+   PlaceholderText = "ชื่อผู้เล่น (Display Name หรือ Username)",
+   RemoveTextAfterFocusLost = false,
+   Callback = function(Text)
+       TargetPlayerName = Text
+   end,
+})
+
+MoveTab:CreateButton({
+   Name = "เริ่มการ Fling เป้าหมาย",
+   Callback = function()
+       local Target = nil
+       for _, v in pairs(Players:GetPlayers()) do
+           if v ~= LocalPlayer and (v.Name:lower():find(TargetPlayerName:lower()) or v.DisplayName:lower():find(TargetPlayerName:lower())) then
+               Target = v
+               break
+           end
+       end
+       
+       if Target and Target.Character and Target.Character:FindFirstChild("HumanoidRootPart") then
+           local Root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+           if not Root then return end
+           
+           local BAV = Instance.new("BodyAngularVelocity")
+           BAV.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+           BAV.AngularVelocity = Vector3.new(0, 99999, 0)
+           BAV.Parent = Root
+           
+           local OldPos = Root.CFrame
+           local TimeStart = tick()
+           
+           while tick() - TimeStart < 2 and Target.Character and Target.Character:FindFirstChild("HumanoidRootPart") do
+               Root.CFrame = Target.Character.HumanoidRootPart.CFrame * CFrame.new(math.random(-1,1), 0, math.random(-1,1))
+               RunService.RenderStepped:Wait()
+           end
+           
+           BAV:Destroy()
+           Root.CFrame = OldPos
+           Rayfield:Notify({Title = "Fling", Content = "ชนเป้าหมายเรียบร้อย!", Duration = 2})
+       else
+           Rayfield:Notify({Title = "Error", Content = "ไม่พบผู้เล่นเป้าหมาย", Duration = 2})
+       end
+   end,
+})
+
+-- ==================== TAB 2: VISUALS & WORLD ====================
+local VisualTab = Window:CreateTab("การมองเห็น & แมพ", 4483362458)
+
+-- 4. ESP
+VisualTab:CreateToggle({
+   Name = "4. เปิดใช้งาน ESP (กล่องมองทะลุ)",
+   CurrentValue = false,
+   Callback = function(Value)
+       ESPEnabled = Value
+       for _, plr in pairs(Players:GetPlayers()) do
+           if plr ~= LocalPlayer and plr.Character then
+               if ESPEnabled then
+                   if not plr.Character:FindFirstChild("Highlight") then
+                       local Highlight = Instance.new("Highlight")
+                       Highlight.Name = "Highlight"
+                       Highlight.FillColor = Color3.fromRGB(255, 0, 0)
+                       Highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+                       Highlight.FillTransparency = 0.5
+                       Highlight.Parent = plr.Character
+                   end
+               else
+                   if plr.Character:FindFirstChild("Highlight") then
+                       plr.Character.Highlight:Destroy()
+                   end
+               end
+           end
+       end
+   end,
+})
+
+-- ฟังก์ชัน ลบหมอก (No Fog)
+VisualTab:CreateButton({
+   Name = "ลบหมอกออกทั้งหมด (Remove Fog)",
+   Callback = function()
+       Lighting.FogEnd = 9e9
+       Lighting.FogStart = 0
+       for _, v in pairs(Lighting:GetChildren()) do
+           if v:IsA("Atmosphere") or v:IsA("PostEffect") then
+               v:Destroy()
+           end
+       end
+       Rayfield:Notify({Title = "Lighting", Content = "ลบหมอกออกจากแมพแล้ว!", Duration = 2})
+   end,
+})
+
+-- ==================== TAB 3: FUN / TROLL ====================
+local FunTab = Window:CreateTab("ฟังก์ชันเสริม/แต่งตัว", 4483362458)
+
+-- ฟังก์ชัน เสกนมปลอม (Fake Boobs)
+FunTab:CreateButton({
+   Name = "เสกนมปลอม (Fake Boobs Model)",
+   Callback = function()
+       local Char = LocalPlayer.Character
+       if not Char or not Char:FindFirstChild("UpperTorso") and not Char:FindFirstChild("Torso") then
+           Rayfield:Notify({Title = "Error", Content = "ไม่พบตัวละคร", Duration = 2})
+           return
+       end
+
+       local ParentPart = Char:FindFirstChild("UpperTorso") or Char:FindFirstChild("Torso")
+       
+       if ParentPart:FindFirstChild("FakeBoobsModel") then
+           ParentPart.FakeBoobsModel:Destroy()
+       end
+
+       local ModelHolder = Instance.new("Model")
+       ModelHolder.Name = "FakeBoobsModel"
+       ModelHolder.Parent = ParentPart
+
+       local function CreateSphere(Offset)
+           local Sphere = Instance.new("Part")
+           Sphere.Shape = Enum.PartType.Ball
+           Sphere.Size = Vector3.new(1.1, 1.1, 1.1)
+           Sphere.Color = ParentPart.Color
+           Sphere.Material = Enum.Material.SmoothPlastic
+           Sphere.CanCollide = false
+           Sphere.Parent = ModelHolder
+
+           local Weld = Instance.new("Weld")
+           Weld.Part0 = ParentPart
+           Weld.Part1 = Sphere
+           Weld.C0 = CFrame.new(Offset.X, Offset.Y, Offset.Z)
+           Weld.Parent = Sphere
+       end
+
+       -- เสก 2 ข้าง (ปรับ Offset ด้านหน้าอก)
+       CreateSphere(Vector3.new(-0.4, 0.2, -0.65))
+       CreateSphere(Vector3.new(0.4, 0.2, -0.65))
+
+       Rayfield:Notify({Title = "Success", Content = "เสกโมเดลเรียบร้อย!", Duration = 2})
+   end,
+})
+
+-- ==================== TAB 4: COMBAT (AIMBOT) ====================
+local AimTab = Window:CreateTab("ระบบล็อกเป้า (Aimbot)", 4483362458)
+
+-- 6. Aimbot & FOV
+AimTab:CreateToggle({
+   Name = "6. เปิดใช้งาน Aimbot (คลิกขวาค้างเพื่อล็อก)",
+   CurrentValue = false,
+   Callback = function(Value)
+       AimbotEnabled = Value
+   end,
+})
+
+AimTab:CreateDropdown({
+   Name = "ชิ้นส่วนที่ต้องการล็อก (Aim Part)",
+   Options = {"Head", "HumanoidRootPart", "UpperTorso"},
+   CurrentOption = {"Head"},
+   Callback = function(Option)
+       AimPart = Option[1]
+   end,
+})
+
+AimTab:CreateToggle({
+   Name = "แสดงวงกลม FOV",
+   CurrentValue = false,
+   Callback = function(Value)
+       ShowFOV = Value
+   end,
+})
+
+AimTab:CreateSlider({
+   Name = "ขนาดวงกลม FOV",
+   Range = {50, 500},
+   Increment = 10,
+   CurrentValue = 150,
+   Callback = function(Value)
+       AimFOV = Value
+   end,
+})
+
+-- FOV Circle Logic
+local FOVCircle = Drawing.new("Circle")
+FOVCircle.Thickness = 1.5
+FOVCircle.Color = Color3.fromRGB(255, 255, 255)
+FOVCircle.Filled = false
+
+RunService.RenderStepped:Connect(function()
+    FOVCircle.Visible = ShowFOV
+    FOVCircle.Radius = AimFOV
+    FOVCircle.Position = UserInputService:GetMouseLocation()
+end)
+
+-- Aimbot Logic (คลิกขวาค้างเพื่อล็อก)
+local function GetClosestPlayer()
+    local Closest = nil
+    local MaxDistance = AimFOV
+    local MousePos = UserInputService:GetMouseLocation()
+
+    for _, v in pairs(Players:GetPlayers()) do
+        if v ~= LocalPlayer and v.Character and v.Character:FindFirstChild(AimPart) and v.Character:FindFirstChild("Humanoid") and v.Character.Humanoid.Health > 0 then
+            local ScreenPos, OnScreen = Camera:WorldToViewportPoint(v.Character[AimPart].Position)
+            if OnScreen then
+                local Distance = (Vector2.new(ScreenPos.X, ScreenPos.Y) - MousePos).Magnitude
+                if Distance < MaxDistance then
+                    MaxDistance = Distance
+                    Closest = v
+                end
+            end
+        end
+    end
+    return Closest
+end
+
+RunService.RenderStepped:Connect(function()
+    if AimbotEnabled and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
+        local Target = GetClosestPlayer()
+        if Target and Target.Character and Target.Character:FindFirstChild(AimPart) then
+            Camera.CFrame = CFrame.new(Camera.CFrame.Position, Target.Character[AimPart].Position)
+        end
+    end
+end)
