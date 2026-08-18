@@ -1,0 +1,586 @@
+-- ============================================================
+-- PHAKIN HUB : MEGA FULL UNABRIDGED EDITION (R6/R15 & CALL)
+-- ============================================================
+
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+
+local Window = Rayfield:CreateWindow({
+   Name = "Phakin Hub | Ultimate Edition",
+   LoadingTitle = "Phakin Hub Initializing...",
+   LoadingSubtitle = "by Phakin System (Full Unabridged)",
+   ConfigurationSaving = { Enabled = false },
+   KeySystem = false
+})
+
+-- ==================== SERVICES & VARIABLES ====================
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TextChatService = game:GetService("TextChatService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Lighting = game:GetService("Lighting")
+local Camera = workspace.CurrentCamera
+local LocalPlayer = Players.LocalPlayer
+
+local WalkSpeedVal = 16
+local JumpPowerVal = 50
+local Flying = false
+local FlySpeed = 50
+
+local SelectedPlayerName = ""
+local CallMessageCustom = "มาหาตรงนี้หน่อย!"
+local FlingActive = false
+local SavedPosition = nil
+
+local AimbotEnabled = false
+local AimFOV = 150
+local ShowFOV = false
+local AimPart = "Head"
+
+local ESPEnabled = false
+local ESPConnections = {}
+
+-- ==================== HELPER FUNCTIONS ====================
+local function GetPlayerList()
+    local List = {}
+    for _, v in pairs(Players:GetPlayers()) do
+        if v ~= LocalPlayer then
+            table.insert(List, v.Name)
+        end
+    end
+    if #List == 0 then
+        table.insert(List, "ไม่มีผู้เล่นอื่นในห้อง")
+    end
+    return List
+end
+
+local function SendChatMessage(MessageText)
+    if TextChatService.ChatVersion == Enum.ChatVersion.TextChatService then
+        local TextChannel = TextChatService.TextChannels.RBXGeneral
+        if TextChannel then
+            TextChannel:SendAsync(MessageText)
+        end
+    else
+        local SayEvents = ReplicatedStorage:FindFirstChild("DefaultChatSystemChatEvents")
+        local SayRequest = SayEvents and SayEvents:FindFirstChild("SayMessageRequest")
+        if SayRequest then
+            SayRequest:FireServer(MessageText, "All")
+        end
+    end
+end
+
+-- ==================== CORE BACKGROUND LOOPS ====================
+RunService.RenderStepped:Connect(function()
+    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+        local Humanoid = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        Humanoid.WalkSpeed = WalkSpeedVal
+        Humanoid.JumpPower = JumpPowerVal
+    end
+end)
+
+-- ==================== TAB 1: PLAYER TARGET & ACTION ====================
+local PlayerTab = Window:CreateTab("จัดการผู้เล่น (Target & Action)", 4483362458)
+
+PlayerTab:CreateSection("ระบบเลือกเป้าหมาย (ไม่ต้องพิมพ์ชื่อ)")
+
+local PlayerDropdown = PlayerTab:CreateDropdown({
+   Name = "รายชื่อผู้เล่นทั้งหมดในเซิร์ฟเวอร์",
+   Options = GetPlayerList(),
+   CurrentOption = {GetPlayerList()[1]},
+   Callback = function(Option)
+       SelectedPlayerName = Option[1]
+   end,
+})
+
+PlayerTab:CreateButton({
+   Name = "🔄 อัปเดตรายชื่อผู้เล่น (Refresh List)",
+   Callback = function()
+       local NewList = GetPlayerList()
+       PlayerDropdown:Refresh(NewList, true)
+       Rayfield:Notify({
+           Title = "Phakin Hub",
+           Content = "อัปเดตรายชื่อผู้เล่นเรียบร้อยแล้ว!",
+           Duration = 2
+       })
+   end,
+})
+
+PlayerTab:CreateSection("คำสั่งจัดการเป้าหมาย")
+
+PlayerTab:CreateButton({
+   Name = "🌀 วาปไปหาผู้เล่นที่เลือก",
+   Callback = function()
+       local Target = Players:FindFirstChild(SelectedPlayerName)
+       if Target and Target.Character and Target.Character:FindFirstChild("HumanoidRootPart") then
+           if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+               LocalPlayer.Character.HumanoidRootPart.CFrame = Target.Character.HumanoidRootPart.CFrame
+               Rayfield:Notify({
+                   Title = "Phakin Hub",
+                   Content = "วาปไปหา " .. Target.Name .. " สำเร็จ!",
+                   Duration = 2
+               })
+           end
+       else
+           Rayfield:Notify({
+               Title = "Error",
+               Content = "ไม่พบตัวละครของผู้เล่นที่เลือก",
+               Duration = 2
+           })
+       end
+   end,
+})
+
+PlayerTab:CreateButton({
+   Name = "🚀 เริ่มการ Fling ผู้เล่นที่เลือก (ทำให้ปลิว)",
+   Callback = function()
+       local Target = Players:FindFirstChild(SelectedPlayerName)
+       if Target and Target.Character and Target.Character:FindFirstChild("HumanoidRootPart") then
+           local Root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+           if not Root then return end
+           
+           FlingActive = true
+           
+           local BAV = Instance.new("BodyAngularVelocity")
+           BAV.Name = "FlingForceVector"
+           BAV.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+           BAV.AngularVelocity = Vector3.new(0, 99999, 0)
+           BAV.Parent = Root
+           
+           local OriginalCFrame = Root.CFrame
+           
+           task.spawn(function()
+               while FlingActive and Target.Character and Target.Character:FindFirstChild("HumanoidRootPart") do
+                   Root.CFrame = Target.Character.HumanoidRootPart.CFrame * CFrame.new(math.random(-1, 1), 0, math.random(-1, 1))
+                   RunService.RenderStepped:Wait()
+               end
+               
+               if BAV then
+                   BAV:Destroy()
+               end
+               
+               Root.CFrame = OriginalCFrame
+               FlingActive = false
+           end)
+           
+           Rayfield:Notify({
+               Title = "Phakin Hub",
+               Content = "เริ่ม Fling เป้าหมาย: " .. Target.Name,
+               Duration = 2
+           })
+       else
+           Rayfield:Notify({
+               Title = "Error",
+               Content = "กรุณาเลือกเป้าหมายที่ถูกต้องก่อน",
+               Duration = 2
+           })
+       end
+   end,
+})
+
+PlayerTab:CreateButton({
+   Name = "🛑 หยุดการ Fling ทันที (Emergency Stop)",
+   Callback = function()
+       FlingActive = false
+       if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+           local Root = LocalPlayer.Character.HumanoidRootPart
+           if Root:FindFirstChild("FlingForceVector") then
+               Root.FlingForceVector:Destroy()
+           end
+       end
+       Rayfield:Notify({
+           Title = "Phakin Hub",
+           Content = "ยกเลิกการ Fling และดึงตัวกลับแล้ว!",
+           Duration = 2
+       })
+   end,
+})
+
+-- ==================== TAB 2: CALL PLAYER (แท็บเรียกชื่อผู้เล่น) ====================
+local CallTab = Window:CreateTab("เรียกชื่อผู้เล่น (Call)", 4483362458)
+
+CallTab:CreateSection("ระบบส่งข้อความเรียกชื่อผู้เล่นในแชท")
+
+CallTab:CreateInput({
+   Name = "ข้อความที่จะส่งต่อท้ายชื่อผู้เล่น",
+   PlaceholderText = "เช่น มาหาตรงนี้หน่อย! / คุณโดนเรียก",
+   RemoveTextOnFocusLost = false,
+   Callback = function(Text)
+       if Text ~= "" then
+           CallMessageCustom = Text
+       end
+   end,
+})
+
+CallTab:CreateButton({
+   Name = "📢 เรียกชื่อผู้เล่นที่เลือกผ่านแชท",
+   Callback = function()
+       if SelectedPlayerName ~= "" and SelectedPlayerName ~= "ไม่มีผู้เล่นอื่นในห้อง" then
+           local FullMessage = "@" .. SelectedPlayerName .. " " .. CallMessageCustom
+           SendChatMessage(FullMessage)
+           Rayfield:Notify({
+               Title = "Phakin Hub",
+               Content = "ส่งข้อความเรียก " .. SelectedPlayerName .. " เรียบร้อย!",
+               Duration = 2
+           })
+       else
+           Rayfield:Notify({
+               Title = "Error",
+               Content = "กรุณาเลือกชื่อผู้เล่นจาก Dropdown ในแท็บแรกก่อน",
+               Duration = 2
+           })
+       end
+   end,
+})
+
+CallTab:CreateButton({
+   Name = "⚡ พิมพ์แท็กทุกคน (@everyone)",
+   Callback = function()
+       SendChatMessage("@everyone มารวมตัวกันตรงนี้หน่อยครับ!")
+       Rayfield:Notify({
+           Title = "Phakin Hub",
+           Content = "ส่งข้อความแท็กทุกคนแล้ว!",
+           Duration = 2
+       })
+   end,
+})
+
+-- ==================== TAB 3: MOVEMENT & FLY ====================
+local MoveTab = Window:CreateTab("การเคลื่อนที่ & บิน", 4483362458)
+
+MoveTab:CreateSection("ตั้งค่าความเร็วการเดินและการกระโดด")
+
+MoveTab:CreateSlider({
+   Name = "ความเร็วการเดิน (WalkSpeed)",
+   Range = {16, 300},
+   Increment = 1,
+   CurrentValue = 16,
+   Callback = function(Value)
+       WalkSpeedVal = Value
+   end,
+})
+
+MoveTab:CreateSlider({
+   Name = "ระยะการกระโดด (JumpPower)",
+   Range = {50, 400},
+   Increment = 5,
+   CurrentValue = 50,
+   Callback = function(Value)
+       JumpPowerVal = Value
+   end,
+})
+
+MoveTab:CreateButton({
+   Name = "รีเซ็ตระยะกระโดดกลับเป็น 50",
+   Callback = function()
+       JumpPowerVal = 50
+       Rayfield:Notify({
+           Title = "Phakin Hub",
+           Content = "ตั้งค่า JumpPower กลับเป็น 50 แล้ว",
+           Duration = 2
+       })
+   end,
+})
+
+MoveTab:CreateSection("ระบบบินด้วย GUI ปุ่มลอย")
+
+local FlyGui = Instance.new("ScreenGui")
+local FlyFrame = Instance.new("Frame")
+local ToggleFlyBtn = Instance.new("TextButton")
+local SpeedUpBtn = Instance.new("TextButton")
+local SpeedDownBtn = Instance.new("TextButton")
+
+FlyGui.Name = "PhakinFlyGuiContainer"
+FlyGui.ResetOnSpawn = false
+FlyGui.Enabled = false
+FlyGui.Parent = LocalPlayer:FindFirstChild("PlayerGui") or game:GetService("CoreGui")
+
+FlyFrame.Parent = FlyGui
+FlyFrame.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+FlyFrame.Position = UDim2.new(0.05, 0, 0.4, 0)
+FlyFrame.Size = UDim2.new(0, 130, 0, 145)
+FlyFrame.Active = true
+FlyFrame.Draggable = true
+
+ToggleFlyBtn.Parent = FlyFrame
+ToggleFlyBtn.Size = UDim2.new(1, -10, 0, 35)
+ToggleFlyBtn.Position = UDim2.new(0, 5, 0, 5)
+ToggleFlyBtn.Text = "Fly: OFF"
+ToggleFlyBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+ToggleFlyBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+
+SpeedUpBtn.Parent = FlyFrame
+SpeedUpBtn.Size = UDim2.new(1, -10, 0, 35)
+SpeedUpBtn.Position = UDim2.new(0, 5, 0, 45)
+SpeedUpBtn.Text = "Speed +"
+SpeedUpBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+SpeedUpBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+
+SpeedDownBtn.Parent = FlyFrame
+SpeedDownBtn.Size = UDim2.new(1, -10, 0, 35)
+SpeedDownBtn.Position = UDim2.new(0, 5, 0, 85)
+SpeedDownBtn.Text = "Speed -"
+SpeedDownBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+SpeedDownBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+
+local function SetFlyState(State)
+    Flying = State
+    local Char = LocalPlayer.Character
+    if not Char or not Char:FindFirstChild("HumanoidRootPart") then return end
+
+    if Flying then
+        ToggleFlyBtn.Text = "Fly: ON"
+        ToggleFlyBtn.BackgroundColor3 = Color3.fromRGB(50, 200, 50)
+        
+        local BV = Instance.new("BodyVelocity")
+        BV.Name = "FlyBodyVelocity"
+        BV.MaxForce = Vector3.new(1e9, 1e9, 1e9)
+        BV.Parent = Char.HumanoidRootPart
+        
+        task.spawn(function()
+            while Flying and Char and Char:FindFirstChild("HumanoidRootPart") do
+                local MoveDir = Vector3.zero
+                if UserInputService:IsKeyDown(Enum.KeyCode.W) then MoveDir = MoveDir + Camera.CFrame.LookVector end
+                if UserInputService:IsKeyDown(Enum.KeyCode.S) then MoveDir = MoveDir - Camera.CFrame.LookVector end
+                if UserInputService:IsKeyDown(Enum.KeyCode.A) then MoveDir = MoveDir - Camera.CFrame.RightVector end
+                if UserInputService:IsKeyDown(Enum.KeyCode.D) then MoveDir = MoveDir + Camera.CFrame.RightVector end
+                if UserInputService:IsKeyDown(Enum.KeyCode.Space) then MoveDir = MoveDir + Vector3.new(0, 1, 0) end
+                if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then MoveDir = MoveDir - Vector3.new(0, 1, 0) end
+                
+                BV.Velocity = MoveDir * FlySpeed
+                RunService.RenderStepped:Wait()
+            end
+            if BV then BV:Destroy() end
+        end)
+    else
+        ToggleFlyBtn.Text = "Fly: OFF"
+        ToggleFlyBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+        if Char.HumanoidRootPart:FindFirstChild("FlyBodyVelocity") then
+            Char.HumanoidRootPart.FlyBodyVelocity:Destroy()
+        end
+    end
+end
+
+ToggleFlyBtn.MouseButton1Click:Connect(function()
+    SetFlyState(not Flying)
+end)
+
+SpeedUpBtn.MouseButton1Click:Connect(function()
+    FlySpeed = math.min(FlySpeed + 10, 300)
+    Rayfield:Notify({Title = "Fly Speed", Content = "ความเร็วบินปัจจุบัน: " .. tostring(FlySpeed), Duration = 1})
+end)
+
+SpeedDownBtn.MouseButton1Click:Connect(function()
+    FlySpeed = math.max(FlySpeed - 10, 10)
+    Rayfield:Notify({Title = "Fly Speed", Content = "ความเร็วบินปัจจุบัน: " .. tostring(FlySpeed), Duration = 1})
+end)
+
+MoveTab:CreateToggle({
+   Name = "แสดง GUI บินบนหน้าจอ",
+   CurrentValue = false,
+   Callback = function(Value)
+       FlyGui.Enabled = Value
+       if not Value then SetFlyState(false) end
+   end,
+})
+
+-- ==================== TAB 4: EXTRA TELEPORT ====================
+local ExtraTPTab = Window:CreateTab("วาปพิกัด (Utilities)", 4483362458)
+
+ExtraTPTab:CreateSection("วาปเคลื่อนที่ระยะสั้น")
+
+ExtraTPTab:CreateButton({
+   Name = "วาปทะลุกำแพงไปข้างหน้า (20 สตั๊ด)",
+   Callback = function()
+       if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+           local Root = LocalPlayer.Character.HumanoidRootPart
+           Root.CFrame = Root.CFrame + (Root.CFrame.LookVector * 20)
+       end
+   end,
+})
+
+ExtraTPTab:CreateSection("ระบบบันทึกจุดวาป (Checkpoint)")
+
+ExtraTPTab:CreateButton({
+   Name = "บันทึกตำแหน่งปัจจุบัน (Save Location)",
+   Callback = function()
+       if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+           SavedPosition = LocalPlayer.Character.HumanoidRootPart.CFrame
+           Rayfield:Notify({
+               Title = "Phakin Hub",
+               Content = "บันทึกพิกัดตำแหน่งเรียบร้อย!",
+               Duration = 2
+           })
+       end
+   end,
+})
+
+ExtraTPTab:CreateButton({
+   Name = "วาปกลับไปยังจุดที่บันทึกไว้ (Load Location)",
+   Callback = function()
+       if SavedPosition and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+           LocalPlayer.Character.HumanoidRootPart.CFrame = SavedPosition
+           Rayfield:Notify({
+               Title = "Phakin Hub",
+               Content = "วาปกลับมาพิกัดเดิมเรียบร้อย!",
+               Duration = 2
+           })
+       else
+           Rayfield:Notify({
+               Title = "Error",
+               Content = "ยังไม่มีข้อมูลจุดวาปที่บันทึกไว้",
+               Duration = 2
+           })
+       end
+   end,
+})
+
+-- ==================== TAB 5: VISUALS & MAP ====================
+local VisualTab = Window:CreateTab("การมองเห็น & แมพ", 4483362458)
+
+VisualTab:CreateSection("ระบบมองทะลุผู้เล่น (ESP)")
+
+local function AddHighlightToCharacter(Char)
+    if Char and not Char:FindFirstChild("ESP_Highlight") then
+        local Highlight = Instance.new("Highlight")
+        Highlight.Name = "ESP_Highlight"
+        Highlight.FillColor = Color3.fromRGB(255, 0, 0)
+        Highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+        Highlight.FillTransparency = 0.5
+        Highlight.OutlineTransparency = 0
+        Highlight.Parent = Char
+    end
+end
+
+local function RemoveAllHighlights()
+    for _, Plr in pairs(Players:GetPlayers()) do
+        if Plr.Character and Plr.Character:FindFirstChild("ESP_Highlight") then
+            Plr.Character.ESP_Highlight:Destroy()
+        end
+    end
+end
+
+VisualTab:CreateToggle({
+   Name = "เปิดใช้งาน ESP (กรอบครอบตัวสีแดง)",
+   CurrentValue = false,
+   Callback = function(Value)
+       ESPEnabled = Value
+       if ESPEnabled then
+           for _, Plr in pairs(Players:GetPlayers()) do
+               if Plr ~= LocalPlayer and Plr.Character then
+                   AddHighlightToCharacter(Plr.Character)
+               end
+               ESPConnections[Plr.Name] = Plr.CharacterAdded:Connect(function(Char)
+                   if ESPEnabled then AddHighlightToCharacter(Char) end
+               end)
+           end
+           ESPConnections["PlayerAddedMain"] = Players.PlayerAdded:Connect(function(Plr)
+               Plr.CharacterAdded:Connect(function(Char)
+                   if ESPEnabled then AddHighlightToCharacter(Char) end
+               end)
+           end)
+       else
+           RemoveAllHighlights()
+           for _, Conn in pairs(ESPConnections) do Conn:Disconnect() end
+           ESPConnections = {}
+       end
+   end,
+})
+
+VisualTab:CreateSection("ระบบสภาพแวดล้อมแมพ")
+
+VisualTab:CreateButton({
+   Name = "ลบหมอกและเคลียร์เอฟเฟกต์บรรยากาศ (Remove Fog)",
+   Callback = function()
+       Lighting.FogEnd = 9e9
+       Lighting.FogStart = 0
+       for _, Object in pairs(Lighting:GetChildren()) do
+           if Object:IsA("Atmosphere") or Object:IsA("PostEffect") then
+               Object:Destroy()
+           end
+       end
+       Rayfield:Notify({
+           Title = "Phakin Hub",
+           Content = "ลบหมอกและปรับแมพให้สว่างเรียบร้อยแล้ว!",
+           Duration = 2
+       })
+   end,
+})
+
+-- ==================== TAB 6: CHARACTER & R6/R15 ====================
+local FunTab = Window:CreateTab("แต่งตัว & แปลงร่าง", 4483362458)
+
+FunTab:CreateSection("แปลงร่าง R6 / R15")
+
+FunTab:CreateButton({
+   Name = "🔄 แปลงร่างเป็น R6",
+   Callback = function()
+       local Char = LocalPlayer.Character
+       if Char and Char:FindFirstChild("Humanoid") then
+           if Char.Humanoid.RigType == Enum.HumanoidRigType.R15 then
+               local R6Model = game:GetObjects("rbxassetid://516159357")[1]
+               if R6Model then
+                   R6Model.Name = Char.Name
+                   R6Model.HumanoidRootPart.CFrame = Char.HumanoidRootPart.CFrame
+                   LocalPlayer.Character = R6Model
+                   R6Model.Parent = workspace
+                   Char:Destroy()
+                   Rayfield:Notify({
+                       Title = "Phakin Hub",
+                       Content = "แปลงร่างเป็น R6 เรียบร้อยแล้ว!",
+                       Duration = 2
+                   })
+               end
+           else
+               Rayfield:Notify({
+                   Title = "Phakin Hub",
+                   Content = "ตัวละครของคุณเป็น R6 อยู่แล้ว",
+                   Duration = 2
+               })
+           end
+       end
+   end,
+})
+
+FunTab:CreateButton({
+   Name = "🔄 แปลงร่างเป็น R15 (Reset Character)",
+   Callback = function()
+       if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+           LocalPlayer.Character.Humanoid.Health = 0
+           Rayfield:Notify({
+               Title = "Phakin Hub",
+               Content = "กำลังเกิดใหม่เพื่อกลับเป็นโครงสร้าง R15...",
+               Duration = 2
+           })
+       end
+   end,
+})
+
+FunTab:CreateSection("ปรับแต่งโมเดลตัวละคร")
+
+FunTab:CreateButton({
+   Name = "เปลี่ยนสีผิวสีครีม + เสกนมปลอม 3D",
+   Callback = function()
+       local Char = LocalPlayer.Character
+       if not Char then return end
+       
+       for _, Part in pairs(Char:GetDescendants()) do
+           if Part:IsA("BasePart") then
+               Part.Color = Color3.fromRGB(255, 230, 200)
+           end
+       end
+       
+       local ParentPart = Char:FindFirstChild("UpperTorso") or Char:FindFirstChild("Torso")
+       if ParentPart then
+           if ParentPart:FindFirstChild("CustomBoobsContainer") then
+               ParentPart.CustomBoobsContainer:Destroy()
+           end
+
+           local ModelHolder = Instance.new("Model")
+           ModelHolder.Name = "CustomBoobsContainer"
+           ModelHolder.Parent = ParentPart
+
+           local function CreateBreasts(Offset)
+               local Sphere = Instance.new("Part")
+               Sphere.Shape = Enum.PartType.Ball
+               Sphere.Size = Vector3.new(1.1, 1.1, 1.1)
+               Sphere.Color 
